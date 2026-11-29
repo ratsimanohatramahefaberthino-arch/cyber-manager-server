@@ -184,7 +184,7 @@ internal sealed class MainForm : Form
             racine.Controls.Add(c, 0, ligne);
         }
 
-        // A. Carte héro : Voyant + Titre net (aucun bouton parasite)
+        // A. Carte héro
         _hero.Padding = new Padding(14, 10, 16, 10);
         var hero = Grille(2, 1);
         hero.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90f));
@@ -248,7 +248,7 @@ internal sealed class MainForm : Form
         _bandeau.Controls.Add(bandeau);
         Ajouter(_bandeau);
 
-        // B + C. Rangée Accès et Commandes (Hauteur portée à 240 pour zéro scrollbar)
+        // B + C. Rangée Accès et Commandes
         var rangee = Grille(2, 1);
         rangee.Height = 240;
         rangee.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
@@ -315,15 +315,15 @@ internal sealed class MainForm : Form
         pied.Controls.Add(_chkWindows, 2, 0);
         Ajouter(pied);
 
-        // Événements
-        _btnOuvrir.Click += (_, _) => _actions.OuvrirInterface(UrlChoisie());
-        _adresses.DoubleClick += (_, _) => { if (_adresses.Enabled) _actions.OuvrirInterface(UrlChoisie()); };
+        // Événements avec retours visuels interactifs
+        _btnOuvrir.Click += async (_, _) => await SurOuvrirInterfaceAsync();
+        _adresses.DoubleClick += async (_, _) => { if (_adresses.Enabled) await SurOuvrirInterfaceAsync(); };
         _btnCopierAdresse.Click += (_, _) => SurCopierAdresse();
         _btnDemarrer.Click += async (_, _) => await _actions.DemarrerAsync();
         _btnArreter.Click += async (_, _) => await _actions.ArreterAsync();
         _btnRedemarrer.Click += async (_, _) => await _actions.RedemarrerAsync();
         _btnSauvegarde.Click += async (_, _) => await _actions.SauvegarderAsync();
-        _btnCode.Click += async (_, _) => await _actions.CopierCodeInstallationAsync();
+        _btnCode.Click += async (_, _) => await SurCopierCodeAsync();
         _btnDiagnostic.Click += async (_, _) => await _actions.ExporterDiagnosticAsync();
         _btnReparer.Click += async (_, _) => await _actions.ReparerAsync();
         _btnAcquitter.Click += (_, _) => Acquitter();
@@ -351,7 +351,7 @@ internal sealed class MainForm : Form
         t.RowStyles.Add(new RowStyle(SizeType.Absolute, 42f));
 
         t.Controls.Add(Etiquette("Adresse de connexion", Theme.TitreCarte, Theme.Titre), 0, 0);
-        t.Controls.Add(Etiquette("Saisissez l'adresse Réseau sur les postes clients.", Theme.Petite, Theme.Secondaire), 0, 1);
+        t.Controls.Add(Etiquette("Saisissez l'adresse AUTRES sur les postes clients et téléphones.", Theme.Petite, Theme.Secondaire), 0, 1);
 
         _adresses.Dock = DockStyle.Fill;
         _adresses.Margin = new Padding(0, 4, 0, 6);
@@ -360,7 +360,7 @@ internal sealed class MainForm : Form
         _adresses.BackColor = Theme.Carte;
         _adresses.Cursor = Cursors.Hand;
         _adresses.DrawMode = DrawMode.OwnerDrawFixed;
-        _adresses.ItemHeight = 33; // Hauteur parfaite pour afficher toutes les adresses sans scrollbar
+        _adresses.ItemHeight = 33;
         _adresses.DrawItem += DessinerAdresse;
         t.Controls.Add(_adresses, 0, 2);
 
@@ -488,7 +488,7 @@ internal sealed class MainForm : Form
         if (e.Index < 0) return;
 
         var g = e.Graphics;
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
 
         using (var fond = new SolidBrush(_adresses.BackColor)) g.FillRectangle(fond, e.Bounds);
 
@@ -517,9 +517,10 @@ internal sealed class MainForm : Form
 
         var (pilule, niveau) = item.Type switch
         {
+            TypeAdresse.Autre  => ("AUTRES", Niveau.Vert),
             TypeAdresse.Reseau => ("RÉSEAU", Niveau.Vert),
-            TypeAdresse.Local => ("CE PC", Niveau.Gris),
-            _ => ("RÉSEAU", Niveau.Vert)
+            TypeAdresse.Local  => ("CE PC", Niveau.Gris),
+            _ => ("AUTRES", Niveau.Vert)
         };
 
         var taillePilule = TextRenderer.MeasureText(g, pilule, Theme.PetiteGras, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding);
@@ -542,6 +543,14 @@ internal sealed class MainForm : Form
     private static TypeAdresse Classer(string url)
     {
         if (Presentation.EstBoucleLocale(url)) return TypeAdresse.Local;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return TypeAdresse.Reseau;
+
+        // Si l'hôte n'est pas une adresse IP numérique, c'est le nom de domaine local (ex: cyber.lan)
+        if (!IPAddress.TryParse(uri.Host, out _))
+        {
+            return TypeAdresse.Autre;
+        }
+
         return TypeAdresse.Reseau;
     }
 
@@ -599,6 +608,23 @@ internal sealed class MainForm : Form
     private void MettreAdresses(StatutServeur? st)
     {
         var urls = st?.Urls.Distinct().ToList() ?? new List<string>();
+
+        // Injection dynamique de l'adresse mémorisable pour les autres postes (Règle 1)
+        var domaine = Presentation.ObtenirDomaineLocal();
+        int port = st?.PortHttp ?? 80;
+
+        if (port <= 0 && urls.Count > 0 && Uri.TryCreate(urls[0], UriKind.Absolute, out var uriPort))
+        {
+            port = uriPort.Port;
+        }
+
+        var urlDomaine = port == 80 ? $"http://{domaine}" : $"http://{domaine}:{port}";
+        if (urls.Count > 0 && !urls.Contains(urlDomaine))
+        {
+            // Positionne le nom mémorisable en tête des accès externes
+            urls.Insert(0, urlDomaine);
+        }
+
         var cle = string.Join("|", urls);
         if (cle == _cleAdresses) return;
 
@@ -627,7 +653,7 @@ internal sealed class MainForm : Form
                 {
                     aSelectionner = item;
                 }
-                else if (aSelectionner == null && u == meilleure)
+                else if (aSelectionner == null && (u == urlDomaine || u == meilleure))
                 {
                     aSelectionner = item;
                 }
@@ -766,25 +792,29 @@ internal sealed class MainForm : Form
         _btnReparer.Enabled = !_actions.Occupe;
     }
 
-    private async void SurCopierAdresse()
+    private async Task SurOuvrirInterfaceAsync()
     {
         var url = UrlChoisie();
+        _actions.OuvrirInterface(url);
+
+        // Feedback visuel interactif immédiat
+        _ = _btnOuvrir.FlasherAsync("Ouverture en cours…", Glyphes.Redemarrer, StyleBouton.Succes, 1500);
+        await Task.CompletedTask;
+    }
+
+    private async void SurCopierAdresse()
+    {
+        var url = UrlChoisie() ?? Presentation.MeilleureUrl(_moniteur.Courant.Statut);
         if (string.IsNullOrWhiteSpace(url)) return;
 
         _actions.CopierAdresse(url);
+        await _btnCopierAdresse.FlasherAsync("Copié !", Glyphes.Coche, StyleBouton.Succes, 1800);
+    }
 
-        _btnCopierAdresse.Style = StyleBouton.Succes;
-        _btnCopierAdresse.Icone = Glyphes.Coche;
-        _btnCopierAdresse.Text = "Copié !";
-
-        await Task.Delay(1800);
-
-        if (!IsDisposed)
-        {
-            _btnCopierAdresse.Style = StyleBouton.Secondaire;
-            _btnCopierAdresse.Icone = Glyphes.Copier;
-            _btnCopierAdresse.Text = "Copier";
-        }
+    private async Task SurCopierCodeAsync()
+    {
+        await _actions.CopierCodeInstallationAsync();
+        _ = _btnCode.FlasherAsync("Copié !", Glyphes.Coche, StyleBouton.Succes, 1800);
     }
 
     private void SurOccupation()
@@ -828,7 +858,7 @@ internal sealed class MainForm : Form
     {
         if (!_adresses.Enabled) return null;
         if (_adresses.SelectedItem is EntreeAdresse item) return item.UrlBrute;
-        return _adresses.SelectedItem as string;
+        return _adresses.SelectedItem as string ?? Presentation.MeilleureUrl(_moniteur.Courant.Statut);
     }
 
     private void Acquitter()

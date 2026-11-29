@@ -58,7 +58,7 @@ internal sealed class CarteControl : Panel
 
 internal enum StyleBouton { Primaire, Succes, Danger, Secondaire, Discret }
 
-/// <summary>Bouton plat arrondi moderne avec icône Segoe MDL2 Assets.</summary>
+/// <summary>Bouton plat arrondi moderne avec icône Segoe MDL2 Assets et support de feedback animé.</summary>
 internal sealed class BoutonModerne : Button
 {
     private bool _survol;
@@ -94,6 +94,31 @@ internal sealed class BoutonModerne : Button
     {
         get => _compact;
         set { _compact = value; Font = value ? Theme.Compacte : Theme.Gras; Invalidate(); }
+    }
+
+    /// <summary>
+    /// Anime le bouton avec un retour visuel instantané (ex : "Copié !", "Ouverture…") puis rétablit son état.
+    /// </summary>
+    public async Task FlasherAsync(string texteTemporaire, string iconeTemporaire, StyleBouton styleTemporaire, int dureeMs = 1800)
+    {
+        var texteInit   = Text;
+        var iconeInit   = Icone;
+        var styleInit   = Style;
+        var enabledInit = Enabled;
+
+        Text  = texteTemporaire;
+        Icone = iconeTemporaire;
+        Style = styleTemporaire;
+
+        await Task.Delay(dureeMs);
+
+        if (!IsDisposed)
+        {
+            Text    = texteInit;
+            Icone   = iconeInit;
+            Style   = styleInit;
+            Enabled = enabledInit;
+        }
     }
 
     protected override void OnMouseEnter(EventArgs e) { _survol = true; Invalidate(); base.OnMouseEnter(e); }

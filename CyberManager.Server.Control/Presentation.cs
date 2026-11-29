@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using CyberManager.Server.Common;
 using CyberManager.Server.Common.Ipc;
 
@@ -33,7 +34,6 @@ internal static class Presentation
         _ => Color.FromArgb(0x80, 0x86, 0x90)
     };
 
-    /// <summary>Version plus sombre, lisible comme couleur de texte.</summary>
     public static Color CouleurTexte(Niveau n) => n switch
     {
         Niveau.Vert => Color.FromArgb(0x1E, 0x7B, 0x3A),
@@ -147,6 +147,53 @@ internal static class Presentation
                || (IPAddress.TryParse(hote, out var ip) && IPAddress.IsLoopback(ip));
     }
 
+    /// <summary>
+    /// Récupère le nom de domaine mémorisable configuré dans Cyber Manager (cyber.lan, cyber-manager.com, etc.).
+    /// </summary>
+    public static string ObtenirDomaineLocal()
+    {
+        try
+        {
+            var dbPath = Path.Combine(Chemins.Code, "database", "database.sqlite");
+
+            // 1. Tente d'abord via Microsoft.Data.Sqlite si le package est disponible
+            var connType = Type.GetType("Microsoft.Data.Sqlite.SqliteConnection, Microsoft.Data.Sqlite");
+            if (connType != null && File.Exists(dbPath))
+            {
+                using var conn = (System.Data.Common.DbConnection)Activator.CreateInstance(connType, $"Data Source={dbPath};Mode=ReadOnly")!;
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT valeur FROM cyber_settings WHERE cle = 'portail_domaine' LIMIT 1;";
+                var val = cmd.ExecuteScalar()?.ToString();
+                if (!string.IsNullOrWhiteSpace(val)) return val.Trim().ToLowerInvariant();
+            }
+
+            // 2. Extraction directe et autonome sans dépendance depuis database.sqlite
+            if (File.Exists(dbPath))
+            {
+                using var fs = new FileStream(dbPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var taille = (int)Math.Min(fs.Length, 1024 * 512);
+                var buffer = new byte[taille];
+                var lus = fs.Read(buffer, 0, taille);
+                var contenu = Encoding.UTF8.GetString(buffer, 0, lus);
+
+                var idx = contenu.IndexOf("portail_domaine", StringComparison.Ordinal);
+                if (idx >= 0)
+                {
+                    var extrait = contenu.Substring(idx, Math.Min(120, contenu.Length - idx));
+                    var m = Regex.Match(extrait, @"portail_domaine[^a-zA-Z0-9\.\-]*([a-z0-9][a-z0-9\-\.]+\.[a-z]{2,10})", RegexOptions.IgnoreCase);
+                    if (m.Success && !string.IsNullOrWhiteSpace(m.Groups[1].Value))
+                    {
+                        return m.Groups[1].Value.Trim().ToLowerInvariant();
+                    }
+                }
+            }
+        }
+        catch { }
+
+        return "cyber.lan";
+    }
+
     public static bool EstIncident(IncidentCoupure? i)
     {
         if (i == null) return false;
@@ -189,17 +236,6 @@ internal static class Presentation
 
         sb.Append(" Détails dans la page Incidents de l'interface web.");
         return sb.ToString();
-    }
-
-    public static string TexteIncidentCourt(StatutServeur st)
-    {
-        var i = st.Incident!;
-
-        if (EstHorloge(i)) return "L'heure de l'ordinateur est suspecte : aucune session n'a été figée automatiquement.";
-
-        return i.SessionsFigees > 0
-            ? $"Arrêt anormal détecté. {Sessions(i.SessionsFigees)} payante(s) figée(s) ({Montant(i.MontantFige)} Ar)."
-            : "Arrêt anormal détecté. Aucune session payante n'était en cours.";
     }
 
     public static string Sessions(long n) => n == 1 ? "1 session" : $"{n} sessions";
