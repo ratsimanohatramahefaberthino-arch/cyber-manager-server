@@ -125,23 +125,23 @@ robocopy $DossierLaravel $appSortie /E /NFL /NDL /NJH /NJS /NP /XD ".git" "node_
 if ($LASTEXITCODE -ge 8) { throw "Copie de l'application échouée (robocopy $LASTEXITCODE)." }
 
 # Intégration automatique des binaires clients (Installateur, Gardien, Écran)
-Write-Host "4.1 Intégration automatique des composants clients" -ForegroundColor Cyan
+Write-Host "4.1 Compilation et intégration automatique de l'Installateur client avec son icône" -ForegroundColor Cyan
 $dossierCommun = Join-Path $racineParente "cyber-manager-commun"
 $cibleInstallateur = Join-Path $appSortie "storage\app\private\installateur"
 $ciblePackages = Join-Path $appSortie "storage\app\private\agent-packages"
 New-Item -ItemType Directory -Path $cibleInstallateur -Force | Out-Null
 New-Item -ItemType Directory -Path $ciblePackages -Force | Out-Null
 
-# CyberManagerInstall.exe
-$srcInstall = @(
-    (Join-Path $dossierCommun "dist\CyberManagerInstall.exe"),
-    (Join-Path $dossierCommun "dist\installateur\CyberManagerInstall.exe"),
-    (Join-Path $DossierLaravel "storage\app\private\installateur\CyberManagerInstall.exe")
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-
-if ($srcInstall) {
-    Copy-Item $srcInstall (Join-Path $cibleInstallateur "CyberManagerInstall.exe") -Force
-    Write-Host "  [+] CyberManagerInstall.exe inclus" -ForegroundColor Green
+# Compilation fraîche de l'installateur C# avec app.ico
+$projetInstallateur = Join-Path $racineParente "cyber-manager-installateur\Installateur.csproj"
+if (Test-Path $projetInstallateur) {
+    dotnet build $projetInstallateur -c Release -o (Join-Path $dossierCommun "dist\installateur") --nologo -v quiet
+    $exeFraiche = Join-Path $dossierCommun "dist\installateur\CyberManagerInstall.exe"
+    if (Test-Path $exeFraiche) {
+        Copy-Item $exeFraiche (Join-Path $cibleInstallateur "CyberManagerInstall.exe") -Force
+        Copy-Item $exeFraiche (Join-Path $dossierCommun "dist\CyberManagerInstall.exe") -Force
+        Write-Host "  [+] CyberManagerInstall.exe recompilé avec app.ico et intégré" -ForegroundColor Green
+    }
 }
 
 # gardien.zip

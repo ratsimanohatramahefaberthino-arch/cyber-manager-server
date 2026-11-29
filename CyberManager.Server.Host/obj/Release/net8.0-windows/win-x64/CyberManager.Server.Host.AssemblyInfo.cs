@@ -10,11 +10,11 @@
 using System;
 using System.Reflection;
 
-[assembly: System.Reflection.AssemblyMetadataAttribute("BuildDateUtc", "2026-11-25T12:13:29.3535224Z")]
+[assembly: System.Reflection.AssemblyMetadataAttribute("BuildDateUtc", "2026-11-27T11:03:08.6618038Z")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("CyberManagerServerService")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("3.1.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.1.0+b6794ae1abdf3584c355fd7e2a8f49fdf31355f3")]
 [assembly: System.Reflection.AssemblyProductAttribute("CyberManagerServerService")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CyberManagerServerService")]
 [assembly: System.Reflection.AssemblyVersionAttribute("3.1.0.0")]

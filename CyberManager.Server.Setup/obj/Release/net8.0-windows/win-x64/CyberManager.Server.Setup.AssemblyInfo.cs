@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CyberManagerSetupTool")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("3.3.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.3.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.3.0+b6794ae1abdf3584c355fd7e2a8f49fdf31355f3")]
 [assembly: System.Reflection.AssemblyProductAttribute("CyberManagerSetupTool")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CyberManagerSetupTool")]
 [assembly: System.Reflection.AssemblyVersionAttribute("3.3.0.0")]

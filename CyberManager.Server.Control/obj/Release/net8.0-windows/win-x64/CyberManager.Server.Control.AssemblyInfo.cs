@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CyberManagerServer")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("3.2.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.2.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("3.2.0+b6794ae1abdf3584c355fd7e2a8f49fdf31355f3")]
 [assembly: System.Reflection.AssemblyProductAttribute("CyberManagerServer")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CyberManagerServer")]
 [assembly: System.Reflection.AssemblyVersionAttribute("3.2.0.0")]
