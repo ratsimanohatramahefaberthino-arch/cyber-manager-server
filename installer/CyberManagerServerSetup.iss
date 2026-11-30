@@ -65,7 +65,12 @@ OutputBaseFilename=CyberManagerServerSetup
 SetupMutex=CyberManagerServerSetupMutex
 CloseApplications=no
 RestartIfNeededByRun=no
-Uninstallable=no
+
+; --- Activation complète du désinstallateur officiel Windows (Règle 4) ---
+Uninstallable=yes
+CreateUninstallRegKey=yes
+UninstallDisplayName=Cyber Manager - Serveur
+UninstallDisplayIcon={app}\control\app.ico
 SetupIconFile={#SourcePath}\app.ico
 
 [Languages]
@@ -94,6 +99,11 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\service"
 Type: filesandordirs; Name: "{app}\control"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\runtime\caddy"
+Type: filesandordirs; Name: "{app}\runtime\php"
+Type: filesandordirs; Name: "{app}"
 
 [Icons]
 Name: "{commonprograms}\Cyber Manager - Serveur"; Filename: "{app}\control\CyberManagerServer.exe"; IconFilename: "{app}\control\app.ico"; Comment: "Télécommande du serveur Cyber Manager"
@@ -1435,6 +1445,36 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then ProvisionnerServeur;
+end;
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  DÉSINSTALLATION OFFICIELLE WINDOWS (Arrêt propre, suppression service & pare-feu)
+// ══════════════════════════════════════════════════════════════════════════════
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    // 1. Fermeture de l'application de contrôle
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM CyberManagerServer.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+
+    // 2. Arrêt propre du service Windows
+    Exec(ExpandConstant('{sys}\sc.exe'), 'stop CyberManagerServerService', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(1500);
+
+    // 3. Suppression définitive du service Windows
+    Exec(ExpandConstant('{sys}\sc.exe'), 'delete CyberManagerServerService', '', SW_HIDE, ewWaitUntilTerminated, Code);
+
+    // 4. Fermeture des processus enfants résiduels (Caddy web server, PHP workers)
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM caddy.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM php-cgi.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM CyberManagerServerService.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+
+    // 5. Nettoyage des règles de pare-feu réseau local
+    Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name="Cyber Manager - Serveur"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name="Cyber Manager - Caddy"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
 end;
 
 procedure DeinitializeSetup;
